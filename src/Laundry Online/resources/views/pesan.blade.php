@@ -36,28 +36,29 @@
 
             <div class="space-y-3">
                 <label class="block text-xs font-extrabold uppercase text-gray-400 tracking-wider">Pilih Layanan</label>
-                
-                <label class="service-card flex items-center justify-between p-4 rounded-2xl border-2 border-teal-600 bg-teal-50/50 cursor-pointer transition">
-                    <div class="flex items-center space-x-3">
-                        <input type="radio" name="layanan" value="Express 3 Jam (Rp 15.000/kg)" checked class="service-radio w-4 h-4 text-teal-600">
-                        <div>
-                            <p class="text-sm font-extrabold text-gray-900">⚡ Express (Selesai 3 Jam)</p>
-                            <p class="text-xs text-gray-500">Rp 15.000 /kg • 1 Mesin 1 Pelanggan</p>
-                        </div>
-                    </div>
-                    <span class="text-[10px] font-extrabold bg-[#ffc72c] text-gray-900 px-2.5 py-1 rounded-full uppercase">Paling Cepat</span>
-                </label>
 
-                <label class="service-card flex items-center justify-between p-4 rounded-2xl border-2 border-gray-200 cursor-pointer transition">
+                @foreach($services as $index => $service)
+                @php
+                    $isExpress = str_contains(strtolower($service->name), 'express');
+                    $selectedId = old('service_id', $services->first()?->id);
+                    $isChecked = (string) $selectedId === (string) $service->id;
+                    $labelText = $service->name . ' ' . $service->duration . ' (Rp ' . number_format($service->price_per_kg, 0, ',', '.') . '/kg)';
+                @endphp
+                <label class="service-card flex items-center justify-between p-4 rounded-2xl border-2 {{ $isChecked ? 'border-teal-600 bg-teal-50/50' : 'border-gray-200' }} cursor-pointer transition">
                     <div class="flex items-center space-x-3">
-                        <input type="radio" name="layanan" value="Reguler 1 Hari (Rp 8.000/kg)" class="service-radio w-4 h-4 text-teal-600">
+                        <input type="radio" name="service_id" value="{{ $service->id }}" data-label="{{ $labelText }}" {{ $isChecked ? 'checked' : '' }} required class="service-radio w-4 h-4 text-teal-600">
                         <div>
-                            <p class="text-sm font-extrabold text-gray-900">🧺 Reguler (Selesai 1 Hari)</p>
-                            <p class="text-xs text-gray-500">Rp 8.000 /kg • Wangi & Bersih Higienis</p>
+                            <p class="text-sm font-extrabold text-gray-900">{{ $isExpress ? '⚡' : '🧺' }} {{ $service->name }} (Selesai {{ $service->duration }})</p>
+                            <p class="text-xs text-gray-500">Rp {{ number_format($service->price_per_kg, 0, ',', '.') }} /kg • {{ $isExpress ? '1 Mesin 1 Pelanggan' : 'Wangi & Bersih Higienis' }}</p>
                         </div>
                     </div>
-                    <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-100">Hemat</span>
+                    @if($isExpress)
+                        <span class="text-[10px] font-extrabold bg-[#ffc72c] text-gray-900 px-2.5 py-1 rounded-full uppercase">Paling Cepat</span>
+                    @else
+                        <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-100">Hemat</span>
+                    @endif
                 </label>
+                @endforeach
             </div>
 
             <div>
@@ -179,8 +180,8 @@
         const alamat = document.getElementById('inputAlamat').value.trim();
         const catatan = document.getElementById('inputCatatan').value.trim();
         
-        const layananRadio = document.querySelector('input[name="layanan"]:checked');
-        const layanan = layananRadio ? layananRadio.value : 'Express 3 Jam';
+        const layananRadio = document.querySelector('input[name="service_id"]:checked');
+        const layanan = layananRadio ? (layananRadio.dataset.label || layananRadio.value) : '-';
 
         // Tampilkan data ke preview modal
         document.getElementById('previewNama').textContent = nama || '-';

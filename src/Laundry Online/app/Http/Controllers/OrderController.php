@@ -7,76 +7,60 @@ use App\Models\Service;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
-    // Menampilkan formulir pemesanan
     public function create()
     {
-        return view('pesan');
+        $services = Service::where('is_active', true)->orderBy('price_per_kg')->get();
+
+        return view('pesan', compact('services'));
     }
 
-    // Menyimpan pesanan pelanggan ke database
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'nama'     => 'required|string|max:255',
-            'whatsapp' => 'required|string|max:20',
-            'layanan'  => 'required|string',
-            'alamat'   => 'required|string',
-            'catatan'  => 'nullable|string|max:500',
+            'nama'       => ['required', 'string', 'max:255'],
+            'whatsapp'   => ['required', 'string', 'max:20'],
+            'service_id' => ['required', 'integer', 'exists:services,id'],
+            'weight'     => ['nullable', 'numeric', 'min:0.1', 'max:100'],
+            'alamat'     => ['required', 'string', 'max:500'],
+            'catatan'    => ['nullable', 'string', 'max:500'],
         ]);
 
-        // Mengenali layanan yang dipilih pelanggan
-        $pilihanLayanan = mb_strtolower((string) $validated['layanan']);
-
-        if (str_contains($pilihanLayanan, 'express')) {
-            $namaLayanan = 'Express';
-        } elseif (str_contains($pilihanLayanan, 'reguler')) {
-            $namaLayanan = 'Reguler';
-        } else {
-            throw ValidationException::withMessages([
-                'layanan' => 'Pilihan layanan tidak valid.',
-            ]);
-        }
-
-        // Mengambil tarif layanan dari tabel services di database
-        $service = Service::where('name', $namaLayanan)
+        $service = Service::where('id', $validated['service_id'])
             ->where('is_active', true)
-            ->first();
+            ->firstOrFail();
 
-        if (! $service) {
-            throw ValidationException::withMessages([
-                'layanan' => 'Layanan yang dipilih sedang tidak tersedia saat ini.',
-            ]);
-        }
-
-        // Membuat nomor resi acak yang unik (format: AMAR-XXXX)
         do {
             $resi = 'AMAR-' . random_int(1000, 9999);
         } while (Order::where('resi', $resi)->exists());
 
-        // Simpan pesanan, detail layanan, dan log pelacakan dalam satu transaksi DB
-        $order = DB::transaction(function () use ($validated, $service, $resi) {
+        $weight = isset($validated['weight']) ? (float) $validated['weight'] : null;
+        $unitPrice = (float) $service->price_per_kg;
+        $subtotal = $weight !== null ? round($weight * $unitPrice, 2) : null;
+
+        $order = DB::transaction(function () use ($validated, $service, $resi, $weight, $unitPrice, $subtotal) {
             $statusAwal = 'Menunggu Penjemputan Kurir';
 
-            $order = Order::create([
-                'user_id'       => Auth::id(),
+            $order = new Order([
                 'resi'          => $resi,
                 'customer_name' => $validated['nama'],
                 'whatsapp'      => $validated['whatsapp'],
                 'address'       => $validated['alamat'],
                 'notes'         => $validated['catatan'] ?? null,
-                'status'        => $statusAwal,
             ]);
+            $order->user_id = Auth::id();
+            $order->status = $statusAwal;
+            $order->save();
 
             $order->orderDetail()->create([
                 'service_id' => $service->id,
-                'weight'     => null,
-                'unit_price' => $service->price_per_kg,
-                'subtotal'   => null,
+                'weight'     => $weight,
+                'unit_price' => $unitPrice,
+                'subtotal'   => $subtotal,
             ]);
 
             $order->trackingLogs()->create([
@@ -88,14 +72,12 @@ class OrderController extends Controller
             return $order;
         });
 
-        // Simpan nomor resi terbaru di session untuk kemudahan akses lacak
         Session::put('latest_order_resi', $order->resi);
 
         return redirect()->route('lacak.detail', ['resi' => $order->resi])
-            ->with('success', "Pesanan Anda berhasil dikonfirmasi! Kode Resi: {$order->resi}. Kurir kami akan segera menuju lokasi Anda.");
+            ->with('success', "Pesanan Anda berhasil dikonfirmasi! Kode Resi: {$order->resi}.");
     }
 
-    // Halaman pencarian pelacakan resi
     public function lacakIndex(Request $request)
     {
         $resi = trim((string) $request->input('resi', ''));
@@ -105,32 +87,39 @@ class OrderController extends Controller
         }
 
         if ($resi === '') {
-            // Ambil resi pesanan terbaru jika ada di database sebagai contoh tampilan
-            $latest = Order::latest()->first();
+            /** @var \App\Models\User $user */
+            $user = $request->user();
+            $latest = $user->hasRole('admin')
+                ? Order::latest()->first()
+                : $user->orders()->latest()->first();
+
             if ($latest) {
                 return $this->renderLacakView($latest->resi);
             }
+
             return view('lacak');
         }
 
         return $this->renderLacakView($resi);
     }
 
-    // Detail pelacakan berdasarkan resi di URL
-    public function lacakDetail($resi)
+    public function lacakDetail(string $resi)
     {
         return $this->renderLacakView($resi);
     }
 
-    // Logika render tampilan lacak (mengambil dari Database dengan fallback)
-    private function renderLacakView($resi)
+    private function renderLacakView(string $resi)
     {
-        $order = Order::with(['orderDetail.service', 'trackingLogs'])->where('resi', $resi)->first();
+        $order = Order::with(['orderDetail.service', 'trackingLogs'])
+            ->where('resi', $resi)
+            ->first();
 
         if ($order) {
+            Gate::authorize('view', $order);
+
             $detail = $order->orderDetail;
             $service = $detail?->service;
-            $harga = $detail?->unit_price ?? $service?->price_per_kg ?? 15000;
+            $harga = $detail?->unit_price ?? $service?->price_per_kg ?? 0;
 
             $dummyOrder = [
                 'order_code'     => $order->resi,
@@ -141,9 +130,11 @@ class OrderController extends Controller
                 'no_hp'          => $order->whatsapp,
                 'status'         => $order->status,
                 'payment_method' => 'Tunai di Tempat (Cash on Delivery)',
-                'service'        => $service ? $service->name . ' (Selesai ' . $service->duration . ')' : 'Express (Selesai 3 Jam)',
-                'layanan'        => $service ? $service->name . ' (Selesai ' . $service->duration . ')' : 'Express (Selesai 3 Jam)',
+                'service'        => $service ? $service->name . ' (Selesai ' . $service->duration . ')' : 'Layanan tidak tersedia',
+                'layanan'        => $service ? $service->name . ' (Selesai ' . $service->duration . ')' : 'Layanan tidak tersedia',
                 'price_rate'     => 'Rp ' . number_format((float) $harga, 0, ',', '.') . ' / kg',
+                'weight'         => $detail?->weight,
+                'subtotal'       => $detail?->subtotal,
                 'address'        => $order->address,
                 'catatan'        => $order->notes ?: 'Tidak ada catatan',
                 'created_at'     => $order->created_at ? $order->created_at->format('Y-m-d H:i') : now()->format('Y-m-d H:i'),
@@ -152,14 +143,8 @@ class OrderController extends Controller
             return view('lacak', compact('dummyOrder'));
         }
 
-        // Fallback jika mencari resi dari session lama
-        $sessionOrder = Session::get("order_{$resi}");
-        if ($sessionOrder) {
-            $dummyOrder = $sessionOrder;
-            return view('lacak', compact('dummyOrder'));
-        }
-
+        // Tanpa e() agar tidak double escaping saat dirender {{ $errors->first() }}
         return redirect()->route('lacak')
-            ->withErrors(['resi' => 'Nomor resi "' . e($resi) . '" tidak ditemukan. Silakan periksa kembali kode resi Anda.']);
+            ->withErrors(['resi' => 'Nomor resi "' . $resi . '" tidak ditemukan. Silakan periksa kembali kode resi Anda.']);
     }
 }

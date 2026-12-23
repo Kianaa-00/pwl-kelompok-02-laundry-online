@@ -2,28 +2,27 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Database\Seeder;
 
 class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Akun Admin / Pengelola Laundry
-        User::updateOrCreate(['email' => 'admin@amarlaundry.com'], [
+        $admin = User::updateOrCreate(['email' => 'admin@amarlaundry.com'], [
             'name'     => 'Admin Pengelola Amar',
             'whatsapp' => '081200000001',
-            'password' => Hash::make('admin123'),
-            'role'     => 'admin',
+            'password' => env('SEED_ADMIN_PASSWORD', 'AmarAdmin#2026'),
         ]);
+        $admin->role = 'admin';
+        $admin->save();
 
-        // 2. Akun Pelanggan
-        User::updateOrCreate(['email' => 'pelanggan@amarlaundry.com'], [
+        $pelanggan = User::updateOrCreate(['email' => 'pelanggan@amarlaundry.com'], [
             'name'     => 'Budi Santoso',
             'whatsapp' => '081234567890',
-            'password' => Hash::make('budi123'),
-            'role'     => 'pelanggan',
+            'password' => env('SEED_CUSTOMER_PASSWORD', 'AmarUser#2026'),
         ]);
+        $pelanggan->role = 'pelanggan';
+        $pelanggan->save();
     }
 }

@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
         ]);
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // 1) Memastikan rute /api/* selalu dijawab JSON walau header Accept lupa dikirim
@@ -36,13 +37,13 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
-        // 3) Penanganan pelanggaran Foreign Key (MySQL 1451) -> pesan ramah, bukan error 500[cite: 50, 51]
+        // 3) Penanganan pelanggaran Foreign Key (MySQL 1451) -> pesan ramah, bukan error 500
         $exceptions->render(function (QueryException $e, Request $request) {
             if (($e->errorInfo[1] ?? null) === 1451) {
                 $pesan = 'Data ini masih terikat dengan transaksi lain sehingga tidak dapat dihapus.';
                 return $request->expectsJson()
                     ? response()->json(['success' => false, 'message' => $pesan], 409)
-                    : back()->with('errors', $pesan);
+                    : back()->withErrors(['error' => $pesan]);
             }
         });
     })->create();

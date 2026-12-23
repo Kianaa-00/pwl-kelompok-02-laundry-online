@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Models\TrackingLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class AdminOrderController extends Controller
 {
@@ -47,15 +47,16 @@ class AdminOrderController extends Controller
         DB::transaction(function () use ($id, $validated) {
             $order = Order::findOrFail($id);
 
+            Gate::authorize('updateStatus', $order);
+
             // Tidak membuat riwayat baru jika status tidak berubah
             if ($order->status === $validated['status']) {
                 return;
             }
 
-            // Memperbarui status pada tabel orders
-            $order->update([
-                'status' => $validated['status'],
-            ]);
+            // Set eksplisit karena kolom status tidak termasuk $fillable pada model Order
+            $order->status = $validated['status'];
+            $order->save();
 
             // Menambahkan catatan perubahan pada tracking_logs
             $order->trackingLogs()->create([

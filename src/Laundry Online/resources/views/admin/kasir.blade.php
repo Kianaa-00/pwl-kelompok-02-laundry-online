@@ -41,9 +41,12 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Pilih Layanan</label>
-                    <select name="service_type" class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-[#0f8281] outline-none text-sm bg-white">
-                        <option value="express">Express 3 Jam (Rp 15.000/Kg)</option>
-                        <option value="reguler">Reguler 1 Hari (Rp 8.000/Kg)</option>
+                    <select name="service_id" required class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-[#0f8281] outline-none text-sm bg-white">
+                        @foreach($services as $service)
+                            <option value="{{ $service->id }}" {{ old('service_id') == $service->id ? 'selected' : '' }}>
+                                {{ $service->name }} {{ $service->duration }} (Rp {{ number_format($service->price_per_kg, 0, ',', '.') }}/Kg)
+                            </option>
+                        @endforeach
                     </select>
                 </div>
                 <div>

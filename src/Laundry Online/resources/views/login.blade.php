@@ -35,7 +35,7 @@
         </form>
 
         <div class="mt-6 text-center text-xs text-gray-500">
-            <p>Belum punya akun? Pesan langsung secara tunai di halaman <a href="{{ route('pesan') }}" class="text-teal-600 font-bold hover:underline">Pesan Laundry</a>.</p>
+           <p>Belum punya akun? <a href="{{ route('register') }}" class="text-teal-600 font-bold hover:underline">Daftar sebagai pelanggan</a>.</p>
         </div>
     </div>
 </div>

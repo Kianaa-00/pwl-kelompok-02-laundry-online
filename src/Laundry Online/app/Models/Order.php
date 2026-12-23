@@ -3,25 +3,24 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-/**
- * @mixin \Illuminate\Database\Eloquent\Builder
- */
+
 #[Fillable([
-    'user_id',
     'resi',
     'customer_name',
     'whatsapp',
     'address',
     'notes',
-    'status',
 ])]
 class Order extends Model
 {
+    use HasFactory;
+    
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -36,4 +35,6 @@ class Order extends Model
     {
         return $this->hasMany(TrackingLog::class);
     }
+
+  
 }

@@ -2,18 +2,50 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
-    // Menampilkan halaman form login
     public function showLogin()
     {
         return view('login');
     }
 
-    // Memproses login (mendukung input Email atau Nomor WhatsApp)
+    public function showRegister()
+    {
+        return view('register');
+    }
+
+    public function register(Request $request)
+    {
+        $validated = $request->validate([
+            'name'     => ['required', 'string', 'max:255'],
+            'email'    => ['required', 'email', 'max:255', 'unique:users,email'],
+            'whatsapp' => ['required', 'string', 'max:20', 'unique:users,whatsapp'],
+            // Saat online/produksi, tambahkan ->uncompromised()
+            'password' => ['required', 'confirmed', Password::min(8)->letters()->mixedCase()->numbers()],
+        ]);
+
+        // Role dipaksa server-side (tidak pernah dari input form)
+        $user = new User([
+            'name'     => $validated['name'],
+            'email'    => $validated['email'],
+            'whatsapp' => $validated['whatsapp'],
+            'password' => $validated['password'], // otomatis di-hash oleh cast 'hashed'
+        ]);
+        $user->role = 'pelanggan';
+        $user->save();
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('dashboard')
+            ->with('status', 'Registrasi berhasil. Selamat datang di Amar Laundry!');
+    }
+
     public function login(Request $request)
     {
         $request->validate([
@@ -22,8 +54,6 @@ class AuthController extends Controller
         ]);
 
         $input = trim((string) $request->input('email'));
-
-        // Cek apakah input berupa email atau nomor WhatsApp
         $fieldType = filter_var($input, FILTER_VALIDATE_EMAIL) ? 'email' : 'whatsapp';
 
         $credentials = [
@@ -36,21 +66,31 @@ class AuthController extends Controller
 
             /** @var \App\Models\User $user */
             $user = Auth::user();
+            $intended = session()->pull('url.intended');
 
-            // Pemisahan pengalihan berdasarkan Role
-            if ($user && $user->hasRole('admin')) {
-                return redirect()->intended(route('admin.dashboard'));
+            // Tolak non-admin yang mencoba masuk lewat intended URL /admin
+            if ($intended && str_contains($intended, '/admin') && ! $user->hasRole('admin')) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()
+                    ->withErrors(['email' => 'Akun Anda tidak memiliki akses ke halaman admin.'])
+                    ->onlyInput('email');
             }
 
-            return redirect()->intended(route('dashboard'));
+            if ($user->hasRole('admin')) {
+                return redirect()->to($intended ?: route('admin.dashboardadmn'));
+            }
+
+            return redirect()->to($intended ?: route('dashboard'));
         }
 
         return back()
-            ->withErrors(['email' => 'Nomor WhatsApp / Email atau kata sandi yang Anda masukkan salah.'])
+            ->withErrors(['email' => 'Email / Nomor WhatsApp atau kata sandi salah.'])
             ->onlyInput('email');
     }
 
-    // Logout pengguna
     public function logout(Request $request)
     {
         Auth::logout();

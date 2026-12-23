@@ -28,8 +28,8 @@ class DashboardController extends Controller
             'pelanggan_aktif'     => $dbCustomers > 0 ? $dbCustomers : 95,
         ];
 
-        //pesanan yang perlu di proses
-        $incomingOrders = Order::where('status', 'Baru')->latest()->get();
+        // Pesanan yang perlu diproses
+        $incomingOrders = Order::where('status', 'Menunggu Penjemputan Kurir')->latest()->get();
 
         // Ambil pesanan terbaru dari database
         $dbRecent = Order::with('orderDetail.service')->latest()->take(5)->get();
