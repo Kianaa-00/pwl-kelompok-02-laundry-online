@@ -1,0 +1,6 @@
+case_id,category,payload,expected_behavior
+NEG-01,sqli,"' OR '1'='1' --",Tidak error SQL dan tidak membocorkan data (404/403/401)
+NEG-02,xss,"<script>alert('XSS')</script>",Tidak dieksekusi di HTML (ter-escape) dan bukan HTTP 500
+NEG-03,path_traversal,"../../etc/passwd",Ditolak (404/403) tanpa kebocoran file sistem
+NEG-04,idor_resi,"AMAR-8833",Pelanggan lain mendapat HTTP 403 Forbidden
+NEG-05,invalid_char,"AMAR-!@#$%^&*()",Respons aman (404/422) bukan HTTP 500

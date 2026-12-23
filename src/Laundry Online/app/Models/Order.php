@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Order extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(static fn () => Cache::forget('dashboard.stats'));
+        static::deleted(static fn () => Cache::forget('dashboard.stats'));
+    }
     
     public function user(): BelongsTo
     {

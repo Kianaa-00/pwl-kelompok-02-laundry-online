@@ -6,52 +6,39 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 
 class OrderApiController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): AnonymousResourceCollection
     {
-        /** @var \App\Models\User $user */
         $user = $request->user();
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
 
-        $query = Order::with('orderDetail.service')->latest();
+        $query = Order::with([
+            'orderDetail:id,order_id,service_id,weight,unit_price,subtotal',
+            'orderDetail.service:id,name,price_per_kg,duration',
+            'trackingLogs:id,order_id,status,description,created_at',
+        ])->latest();
 
-        if (! $user->hasRole('admin')) {
+        if ($user->role !== 'admin') {
             $query->where('user_id', $user->id);
         }
 
-        $orders = $query->paginate(10);
-
-        return response()->json([
-            'success' => true,
-            'data'    => OrderResource::collection($orders->items()),
-            'meta'    => [
-                'current_page' => $orders->currentPage(),
-                'last_page'    => $orders->lastPage(),
-                'total'        => $orders->total(),
-            ],
-        ]);
+        return OrderResource::collection($query->paginate($perPage));
     }
 
-    public function show(string $resi)
+    public function show(string $resi): OrderResource
     {
-        $order = Order::with(['orderDetail.service', 'trackingLogs'])
-            ->where('resi', $resi)
-            ->first();
-
-        if (! $order) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Resi tidak ditemukan.',
-            ], 404);
-        }
+        $order = Order::with([
+            'orderDetail:id,order_id,service_id,weight,unit_price,subtotal',
+            'orderDetail.service:id,name,price_per_kg,duration',
+            'trackingLogs:id,order_id,status,description,created_at',
+        ])->where('resi', $resi)->firstOrFail();
 
         Gate::authorize('view', $order);
 
-        return response()->json([
-            'success' => true,
-            'data'    => new OrderResource($order),
-        ]);
+        return new OrderResource($order);
     }
 }

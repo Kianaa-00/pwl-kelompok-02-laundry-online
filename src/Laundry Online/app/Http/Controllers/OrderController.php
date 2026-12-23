@@ -43,7 +43,7 @@ class OrderController extends Controller
         $subtotal = $weight !== null ? round($weight * $unitPrice, 2) : null;
 
         $order = DB::transaction(function () use ($validated, $service, $resi, $weight, $unitPrice, $subtotal) {
-            $statusAwal = 'Menunggu Penjemputan Kurir';
+            $statusAwal = 'pending';
 
             $order = new Order([
                 'resi'          => $resi,

@@ -68,8 +68,11 @@ class AuthController extends Controller
             $user = Auth::user();
             $intended = session()->pull('url.intended');
 
+            $intendedPath = $intended ? strtolower((string) parse_url($intended, PHP_URL_PATH)) : '';
+            $isAdminIntended = $intendedPath === '/admin' || str_starts_with($intendedPath, '/admin/');
+
             // Tolak non-admin yang mencoba masuk lewat intended URL /admin
-            if ($intended && str_contains($intended, '/admin') && ! $user->hasRole('admin')) {
+            if ($isAdminIntended && ! $user->hasRole('admin')) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();

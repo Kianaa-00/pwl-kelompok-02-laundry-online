@@ -4,71 +4,53 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 
 class AdminOrderController extends Controller
 {
-    // Menampilkan seluruh pesanan dari database
-    public function index()
+    public function index(Request $request): View
     {
-        $orders = Order::with('orderDetail.service')
-            ->where('status', '!=', 'Selesai') //menyembunyikan pesanan yang sudah selesai 
-            ->latest()
-            ->get()
-            ->map(function ($order) {
-                $service = $order->orderDetail?->service;
+        $query = Order::with([
+            'orderDetail:id,order_id,service_id,weight,unit_price,subtotal',
+            'orderDetail.service:id,name,price_per_kg,duration',
+            'user:id,name,email',
+        ])->latest();
 
-                return [
-                    'id'      => $order->id,
-                    'resi'    => $order->resi,
-                    'nama'    => $order->customer_name,
-                    'no_hp'   => $order->whatsapp,
-                    'layanan' => $service
-                        ? $service->name . ' (' . $service->duration . ')'
-                        : 'Layanan tidak tersedia',
-                    'status'  => $order->status,
-                ];
-            })
-            ->all();
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($q) use ($search): void {
+                $q->where('resi', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%");
+            });
+        }
+
+        $orders = $query->paginate(15)->withQueryString();
 
         return view('admin.datapesan', compact('orders'));
     }
 
-    // Memperbarui status pesanan dari admin
-    public function updateStatus(Request $request, $id)
+    public function updateStatus(Request $request, int $id): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => 'required|in:Menunggu Penjemputan Kurir,Menunggu Cuci,Sedang Dicuci,Menunggu Antar,Selesai',
+            'status' => ['required', 'string', 'in:pending,Sedang Dicuci,Menunggu Antar,Selesai'],
         ]);
 
-        DB::transaction(function () use ($id, $validated) {
-            $order = Order::findOrFail($id);
+        $order = Order::findOrFail($id);
+        $order->status = $validated['status'];
+        $order->save();
 
-            Gate::authorize('updateStatus', $order);
+        $order->trackingLogs()->create([
+            'status' => $validated['status'],
+            'description' => "Status diperbarui menjadi {$validated['status']}.",
+            'updated_by' => $request->user()?->id,
+        ]);
 
-            // Tidak membuat riwayat baru jika status tidak berubah
-            if ($order->status === $validated['status']) {
-                return;
-            }
-
-            // Set eksplisit karena kolom status tidak termasuk $fillable pada model Order
-            $order->status = $validated['status'];
-            $order->save();
-
-            // Menambahkan catatan perubahan pada tracking_logs
-            $order->trackingLogs()->create([
-                'updated_by'  => Auth::id(),
-                'status'      => $validated['status'],
-                'description' => 'Status pesanan diperbarui oleh admin menjadi: ' . $validated['status'],
-            ]);
-        });
-
-        return back()->with(
-            'success',
-            "Status pesanan berhasil diperbarui menjadi '{$validated['status']}'!"
-        );
+        return back()->with('success', 'Status pesanan berhasil diperbarui.');
     }
 }

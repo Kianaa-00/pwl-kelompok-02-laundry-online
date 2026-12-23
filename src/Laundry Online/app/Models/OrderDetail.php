@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * @mixin \Illuminate\Database\Eloquent\Builder
@@ -18,6 +19,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class OrderDetail extends Model
 {
+    protected static function booted(): void
+    {
+        static::saved(static fn () => Cache::forget('dashboard.stats'));
+        static::deleted(static fn () => Cache::forget('dashboard.stats'));
+    }
+
     protected function casts(): array
     {
         return [

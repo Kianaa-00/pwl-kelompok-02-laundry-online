@@ -1,0 +1,21 @@
+{
+  "name": "Amar Laundry — Local Security Test (Example)",
+  "values": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "enabled": true
+    },
+    {
+      "key": "pelanggan_token",
+      "value": "GANTI_DENGAN_SANCTUM_TOKEN_PELANGGAN_LOKAL",
+      "enabled": true
+    },
+    {
+      "key": "other_order_resi",
+      "value": "AMAR-8833",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

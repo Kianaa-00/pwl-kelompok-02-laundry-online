@@ -10,7 +10,7 @@
             <p class="text-xs text-gray-500">Perbarui status cucian pelanggan dari proses cuci hingga siap diantar.</p>
         </div>
         <span class="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1.5 rounded-full">
-            Total: {{ isset($orders) ? count($orders) : 0 }} Pesanan Aktif
+            Total: {{ isset($orders) ? $orders->total() : 0 }} Pesanan Aktif
         </span>
     </div>
 
@@ -36,28 +36,27 @@
             <tbody class="divide-y divide-gray-100">
                 @forelse($orders ?? [] as $order)
                 <tr class="hover:bg-gray-50/50 transition">
-                    <td class="p-3.5 font-extrabold text-[#0f8281]">{{ $order['resi'] }}</td>
+                    <td class="p-3.5 font-extrabold text-[#0f8281]">{{ $order->resi }}</td>
                     <td class="p-3.5 font-bold text-gray-900">
-                        {{ $order['nama'] }}<br>
-                        <span class="text-[10px] font-normal text-gray-500">{{ $order['no_hp'] }}</span>
+                        {{ $order->customer_name }}<br>
+                        <span class="text-[10px] font-normal text-gray-500">{{ $order->whatsapp }}</span>
                     </td>
-                    <td class="p-3.5">{{ $order['layanan'] }}</td>
+                    <td class="p-3.5">{{ $order->orderDetail?->service?->name ?? '-' }}</td>
                     <td class="p-3.5">
                         <span class="px-2.5 py-1 rounded-full font-bold text-[10px] 
-                            {{ $order['status'] == 'Selesai' ? 'bg-emerald-100 text-emerald-800' : ($order['status'] == 'Sedang Dicuci' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800') }}">
-                            {{ $order['status'] }}
+                            {{ $order->status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : ($order->status === 'Sedang Dicuci' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800') }}">
+                            {{ $order->status }}
                         </span>
                     </td>
                     <td class="p-3.5 text-center">
-                        <form action="{{ route('admin.pesanan.update', $order['id']) }}" method="POST" class="inline-flex items-center space-x-2">
+                        <form action="{{ route('admin.pesanan.update', $order->id) }}" method="POST" class="inline-flex items-center space-x-2">
                             @csrf
                             @method('PATCH')
                             <select name="status" class="text-xs border-2 border-gray-200 rounded-lg px-2 py-1 outline-none focus:border-teal-600 bg-white">
-                                <option value="Menunggu Penjemputan Kurir" {{ $order['status'] == 'Menunggu Penjemputan Kurir' ? 'selected' : '' }}>Menunggu Penjemputan</option>
-                                <option value="Menunggu Cuci" {{ $order['status'] == 'Menunggu Cuci' ? 'selected' : '' }}>Menunggu Cuci</option>
-                                <option value="Sedang Dicuci" {{ $order['status'] == 'Sedang Dicuci' ? 'selected' : '' }}>Sedang Dicuci</option>
-                                <option value="Menunggu Antar" {{ $order['status'] == 'Menunggu Antar' ? 'selected' : '' }}>Menunggu Antar</option>
-                                <option value="Selesai" {{ $order['status'] == 'Selesai' ? 'selected' : '' }}>Selesai</option>
+                                <option value="pending" {{ $order->status === 'pending' ? 'selected' : '' }}>Pending</option>
+                                <option value="Sedang Dicuci" {{ $order->status === 'Sedang Dicuci' ? 'selected' : '' }}>Sedang Dicuci</option>
+                                <option value="Menunggu Antar" {{ $order->status === 'Menunggu Antar' ? 'selected' : '' }}>Menunggu Antar</option>
+                                <option value="Selesai" {{ $order->status === 'Selesai' ? 'selected' : '' }}>Selesai</option>
                             </select>
                             <button type="submit" class="bg-[#ffc72c] hover:bg-yellow-400 text-gray-900 font-extrabold px-3 py-1 rounded-lg text-xs shadow transition">
                                 Simpan

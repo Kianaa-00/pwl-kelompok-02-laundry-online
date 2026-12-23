@@ -24,7 +24,7 @@ class SecurityHeaders
         // Mode Report-Only hanya melaporkan pelanggaran di DevTools tanpa merusak tampilan.
         $cspReportOnly = implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com",
+            "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' data: https:",

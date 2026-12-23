@@ -6,75 +6,60 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\User;
-use Carbon\Carbon;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(): View
     {
-        $dbOrderCount = Order::count();
-        $dbTodayIncome = (float) OrderDetail::whereHas('order', function ($query) {
-            $query->whereDate('created_at', Carbon::today());
-        })->sum('subtotal');
-        $dbInProcess = Order::whereIn('status', ['Menunggu Cuci', 'Sedang Dicuci', 'Menunggu Antar', 'Menunggu Penjemputan Kurir'])->count();
-        $dbCustomers = User::where('role', 'pelanggan')->count();
+        $stats = Cache::remember('dashboard.stats', 300, static function (): array {
+            $totalPesanan = Order::count();
 
-        // Data statistik (real database dengan fallback ke baseline)
-        $stats = [
-            'total_pesanan'       => $dbOrderCount > 0 ? $dbOrderCount : 128,
-            'pendapatan_hari_ini' => $dbTodayIncome > 0 ? $dbTodayIncome : 485000,
-            'cucian_diproses'     => $dbInProcess > 0 ? $dbInProcess : 14,
-            'pelanggan_aktif'     => $dbCustomers > 0 ? $dbCustomers : 95,
-        ];
+            $cucianDiproses = Order::whereIn('status', [
+                'pending',
+                'Sedang Dicuci',
+                'Menunggu Antar',
+            ])->count();
 
-        // Pesanan yang perlu diproses
-        $incomingOrders = Order::where('status', 'Menunggu Penjemputan Kurir')->latest()->get();
+            $pendapatanHariIni = (float) OrderDetail::query()
+                ->whereHas('order', static function ($q): void {
+                    $start = today()->startOfDay();
+                    $q->where('created_at', '>=', $start)
+                        ->where('created_at', '<', $start->copy()->addDay());
+                })
+                ->sum('subtotal');
 
-        // Ambil pesanan terbaru dari database
-        $dbRecent = Order::with('orderDetail.service')->latest()->take(5)->get();
+            $pelangganAktif = User::where('role', 'pelanggan')->count();
 
-        if ($dbRecent->isNotEmpty()) {
-            $recentOrders = $dbRecent->map(function ($ord) {
-                $detail = $ord->orderDetail;
-                $serviceName = $detail?->service?->name ?? 'Express';
-                $duration = $detail?->service?->duration ?? '3 Jam';
-                $weightText = $detail?->weight ? "{$detail->weight} Kg" : 'Menunggu Timbang';
+            return [
+                'total_pesanan' => $totalPesanan,
+                'pendapatan_hari_ini' => $pendapatanHariIni,
+                'cucian_diproses' => $cucianDiproses,
+                'pelanggan_aktif' => $pelangganAktif,
+            ];
+        });
+
+        $recentOrders = Order::with([
+            'orderDetail:id,order_id,service_id,weight,subtotal',
+            'orderDetail.service:id,name',
+        ])
+            ->latest()
+            ->limit(5)
+            ->get()
+            ->map(static function (Order $order): array {
+                $detail = $order->orderDetail;
 
                 return [
-                    'resi'    => $ord->resi,
-                    'nama'    => $ord->customer_name,
-                    'layanan' => "{$serviceName} ({$duration})",
-                    'berat'   => $weightText,
-                    'status'  => $ord->status,
+                    'resi' => $order->resi,
+                    'nama' => $order->customer_name,
+                    'layanan' => $detail?->service?->name ?? '-',
+                    'berat' => $detail?->weight !== null ? $detail->weight . ' kg' : '-',
+                    'status' => $order->status,
                 ];
-            })->toArray();
-        } else {
-            $recentOrders = [
-                [
-                    'resi'    => 'AMAR-8832',
-                    'nama'    => 'Budi Santoso',
-                    'layanan' => 'Express (3 Jam)',
-                    'berat'   => '3.5 Kg',
-                    'status'  => 'Sedang Dicuci',
-                ],
-                [
-                    'resi'    => 'AMAR-8833',
-                    'nama'    => 'Siti Aminah',
-                    'layanan' => 'Reguler (1 Hari)',
-                    'berat'   => '5.0 Kg',
-                    'status'  => 'Menunggu Antar',
-                ],
-                [
-                    'resi'    => 'AMAR-8834',
-                    'nama'    => 'Ahmad Fauzi',
-                    'layanan' => 'Express (3 Jam)',
-                    'berat'   => '2.0 Kg',
-                    'status'  => 'Selesai',
-                ],
-            ];
-        }
+            })
+            ->all();
 
-        return view('admin.dashboardadmn', compact('stats', 'recentOrders', 'incomingOrders'));
+        return view('admin.dashboardadmn', compact('stats', 'recentOrders'));
     }
 }

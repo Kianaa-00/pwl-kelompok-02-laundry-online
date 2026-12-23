@@ -19,7 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
         ]);
-        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->append([
+            \App\Http\Middleware\SecurityHeaders::class,
+            \App\Http\Middleware\ServerTiming::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // 1) Memastikan rute /api/* selalu dijawab JSON walau header Accept lupa dikirim
