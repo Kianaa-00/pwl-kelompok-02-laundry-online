@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'whatsapp',
     'address',
     'notes',
+    'idempotency_key',
 ])]
 class Order extends Model
 {
